@@ -5,52 +5,51 @@ on:
   schedule:
     - cron: '9 */8 * * *'
 
+permissions:
+  contents: write
+
+concurrency: readme-update
+
 jobs:
   build:
-
     runs-on: ubuntu-slim
-    strategy:
-      matrix:
-        python-version: ['3.12']
-
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
         with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install requests
+          sparse-checkout: |
+            README.md
+            generate.pl
+          sparse-checkout-cone-mode: false
       - name: Generate README
-        run: |
-          python generate.py
+        run: perl generate.pl
 
       - name: Commit and open PR
         env:
           GH_TOKEN: ${{ secrets.MY_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          git config user.name "${GITHUB_ACTOR}"
-          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
-
-          # bail out early if nothing changed
-          if git diff --quiet; then
+          if git diff --quiet -- README.md; then
             echo "No changes to README, skipping."
             exit 0
           fi
 
-          # nuke any leftover branch from a previous failed/unmerged run
-          git push https://${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git --delete update || true
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
+          title="feat: update README"
+          git commit -m "$title" -- README.md
 
-          git checkout -b update
-          git add .
-          git commit -m "feat: update README"
-          git push -f -u https://${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git update
+          # A failed run can leave its branch and PR behind.
+          if ! git push origin HEAD:refs/heads/update; then
+            git fetch --depth=1 origin refs/heads/update
+            if [ "$(git log -1 --format=%s FETCH_HEAD)" != "$title" ]; then
+              echo "::error::Refusing to replace an unrelated update branch."
+              exit 1
+            fi
+            git push --force-with-lease="refs/heads/update:$(git rev-parse FETCH_HEAD)" origin --delete update
+            git push origin HEAD:refs/heads/update
+          fi
 
-          gh pr create --head update --fill
-          gh pr review --comment -b "amogus"
-          gh pr review --comment -b "sussy baka"
-          gh pr merge -d -m
+          pr=$(gh pr create --head update --title "$title" --body "")
+          gh pr review "$pr" --comment -b "amogus"
+          gh pr review "$pr" --comment -b "sussy baka"
+          gh pr merge "$pr" --delete-branch --merge --match-head-commit "$(git rev-parse HEAD)"
