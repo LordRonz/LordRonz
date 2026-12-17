@@ -1,19 +1,39 @@
-  name: gitartwork from a contribution graph
-  on: 
-    workflow_dispatch:
-    schedule:
-      - cron: '39 */8 * * *'
+name: gitartwork from a contribution graph
+on: 
+  workflow_dispatch:
+  schedule:
+    - cron: '39 */8 * * *'
 
-  jobs:
-    build:
-      name: Make gitartwork SVG
-      runs-on: ubuntu-slim
-      steps:
-        - uses: actions/checkout@v4
-        - uses: jasineri/gitartwork@v1
-          with:
-              # Use this username's contribution graph  
-              user_name: lordronz
-              # Text on contribution graph 
-              text: AMOGUS
-        - uses: jasineri/simple-push-action@v2
+jobs:
+  build:
+    name: Make gitartwork SVG
+    runs-on: ubuntu-slim
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jasineri/gitartwork@v1
+        with:
+            # Use this username's contribution graph  
+            user_name: lordronz
+            # Text on contribution graph 
+            text: AMOGUS
+      - name: Commit updated artwork
+        env:
+          COMMIT_EMAIL: ${{ secrets.GITARTWORK_COMMIT_EMAIL }}
+        run: |
+          git add -- gitartwork.svg
+          if git diff --cached --quiet -- gitartwork.svg; then
+            echo "Artwork is unchanged."
+            exit 0
+          fi
+
+          if [[ -z "$COMMIT_EMAIL" ]]; then
+            echo "::error::Set the GITARTWORK_COMMIT_EMAIL repository secret to a verified GitHub email."
+            exit 1
+          fi
+
+          git config user.name "LordRonz"
+          git config user.email "$COMMIT_EMAIL"
+          git commit -m "chore: update gitartwork"
+          git push
