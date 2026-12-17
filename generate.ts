@@ -1,27 +1,13 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import { readFileSync, writeFileSync } from 'node:fs';
 
-(async () => {
-  const readmePath = path.join(__dirname, 'README.md');
-  const readmeContents = fs.readFileSync(readmePath, {
-    encoding: 'utf-8',
-  });
+const readme = new URL('./README.md', import.meta.url);
+const contents = readFileSync(readme, 'utf8');
 
-  let [newDate, newTime] = new Date()
-    .toISOString()
-    .replace(/T/, ' ')
-    .replace(/\..+/, '')
-    .replace(/-/g, '/')
-    .split(' ');
+const now = new Date().toISOString();
+const [year, month, day] = now.slice(0, 10).split('-');
+const timestamp = `${day}/${month}/${year} ${now.slice(11, 19)}`;
+const updated = contents.replace(/^Updated: .*/gm, `Updated: ${timestamp}`);
 
-  newDate = newDate.split('/').reverse().join('/');
-
-  const newDateTime = `${newDate} ${newTime}`;
-
-  const newReadme = readmeContents.replace(
-    /Updated: .*/,
-    `Updated: ${newDateTime}`,
-  );
-
-  fs.writeFileSync(readmePath, newReadme);
-})();
+if (updated !== contents) {
+  writeFileSync(readme, updated);
+}

@@ -1,0 +1,27 @@
+name: Nim CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**/*.nim'
+      - .github/workflows/nim.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test-nim:
+    name: Run nim script
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: generate.nim
+          sparse-checkout-cone-mode: false
+      - name: Set up Nim
+        uses: jiro4989/setup-nim-action@v1
+        with:
+          nim-version: 'stable'
+      - name: Run nim script
+        run: nim r generate.nim
